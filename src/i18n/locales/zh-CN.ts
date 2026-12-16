@@ -77,6 +77,7 @@ const zhCN = {
     checkpoints: '检查点',
     routes: '巡逻路线',
     holidays: '节假日',
+    holidayReportsData: '节假日报告数据',
     userInfo: '用户信息',
     tutorial: '教程',
     organizations: '组织架构',
@@ -266,6 +267,10 @@ const zhCN = {
     switchPatrolDetailReport: '巡逻详细报告',
     switchPatrolSummaryReport: '巡逻总结报告',
     switchRoutesChartReport: '路线图表报告',
+  },
+  holidayReportData: {
+    switchHolidaySummaryReport: '节假日总结报告',
+    switchHolidayRoutesChartReport: '节假日路线图表',
   },
   patrolDetailReport: {
     title: '巡逻详细报告',

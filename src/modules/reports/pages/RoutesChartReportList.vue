@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import Toolbar from 'primevue/toolbar'
 import { useI18n } from 'vue-i18n'
 
@@ -9,39 +9,84 @@ import BaseButtonGroup from '@/components/common/buttons/BaseButtonGroup.vue'
 import BaseDateSelection from '@/components/common/filters/BaseDateSelection.vue'
 import RoutesChartCard from '@/modules/reports/components/RoutesChartCard.vue'
 import { useRoutesChartReportsStore } from '@/modules/reports/routesChartReports.store'
+import { useHolidayRoutesChartReportsStore } from '@/modules/reports/holidayRoutesChartReports.store'
 
 const router = useRouter()
+const route = useRoute()
 const { t } = useI18n()
-const store = useRoutesChartReportsStore()
+
+const props = withDefaults(
+  defineProps<{
+    holiday?: boolean
+  }>(),
+  { holiday: false },
+)
+
+const store = props.holiday
+  ? useHolidayRoutesChartReportsStore()
+  : useRoutesChartReportsStore()
 const autoLoadEnabled = ref(false)
 let filterLoadTimer: ReturnType<typeof setTimeout> | null = null
 
-const reportSwitchButtons = computed(() => [
-  {
-    label: t('reportDataButtonSwitch.switchPatrolDetailReport'),
-    icon: 'pi pi-file',
-    size: 'small',
-    severity: 'secondary' as const,
-    outlined: true,
-    onClick: () => router.push({ name: 'patrol-detail-reports' }),
-  },
-  {
-    label: t('reportDataButtonSwitch.switchPatrolSummaryReport'),
-    icon: 'pi pi-chart-line',
-    size: 'small',
-    severity: 'secondary' as const,
-    outlined: true,
-    onClick: () => router.push({ name: 'patrol-summary-reports' }),
-  },
-  {
-    label: t('reportDataButtonSwitch.switchRoutesChartReport'),
-    icon: 'pi pi-chart-bar',
-    size: 'small',
-    severity: 'info' as const,
-    outlined: false,
-    onClick: () => router.push({ name: 'routes-chart-reports' }),
-  },
-])
+const pageTitle = computed(() =>
+  props.holiday
+    ? t('holidayReportData.switchHolidayRoutesChartReport')
+    : t('routesChartReportList.title'),
+)
+
+const reportSwitchButtons = computed(() => {
+  if (props.holiday) {
+    return [
+      {
+        label: t('holidayReportData.switchHolidaySummaryReport'),
+        icon: 'pi pi-chart-line',
+        size: 'small',
+        severity: (route.name === 'holiday-summary-reports'
+          ? 'info'
+          : 'secondary') as 'info' | 'secondary',
+        outlined: route.name !== 'holiday-summary-reports',
+        onClick: () => router.push({ name: 'holiday-summary-reports' }),
+      },
+      {
+        label: t('holidayReportData.switchHolidayRoutesChartReport'),
+        icon: 'pi pi-chart-bar',
+        size: 'small',
+        severity: (route.name === 'holiday-routes-chart-reports'
+          ? 'info'
+          : 'secondary') as 'info' | 'secondary',
+        outlined: route.name !== 'holiday-routes-chart-reports',
+        onClick: () => router.push({ name: 'holiday-routes-chart-reports' }),
+      },
+    ]
+  }
+
+  return [
+    {
+      label: t('reportDataButtonSwitch.switchPatrolDetailReport'),
+      icon: 'pi pi-file',
+      size: 'small',
+      severity: 'secondary' as const,
+      outlined: true,
+      onClick: () => router.push({ name: 'patrol-detail-reports' }),
+    },
+    {
+      label: t('reportDataButtonSwitch.switchPatrolSummaryReport'),
+      icon: 'pi pi-chart-line',
+      size: 'small',
+      severity: 'secondary' as const,
+      outlined: true,
+      onClick: () => router.push({ name: 'patrol-summary-reports' }),
+    },
+    {
+      label: t('reportDataButtonSwitch.switchRoutesChartReport'),
+      icon: 'pi pi-chart-bar',
+      size: 'small',
+      severity: 'info' as const,
+      outlined: false,
+      onClick: () => router.push({ name: 'routes-chart-reports' }),
+    },
+  ]
+})
 
 onMounted(async () => {
   await store.load()
@@ -94,7 +139,7 @@ async function onClear() {
   <div class="page-reports space-y-3">
     <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <div class="text-[26px] font-semibold text-slate-800">
-        {{ t('routesChartReportList.title') }}
+        {{ pageTitle }}
       </div>
       <BaseButtonGroup :buttons="reportSwitchButtons" />
     </div>

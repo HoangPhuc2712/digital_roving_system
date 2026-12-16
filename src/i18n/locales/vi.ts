@@ -77,6 +77,7 @@ const vi = {
     checkpoints: 'Điểm kiểm tra',
     routes: 'Lộ trình tuần tra',
     holidays: 'Ngày lễ',
+    holidayReportsData: 'Dữ liệu báo cáo ngày lễ',
     userInfo: 'Thông tin người dùng',
     tutorial: 'Hướng dẫn',
     organizations: 'Sơ đồ tổ chức',
@@ -267,6 +268,10 @@ const vi = {
     switchPatrolDetailReport: 'Báo cáo chi tiết tuần tra',
     switchPatrolSummaryReport: 'Báo cáo tổng hợp tuần tra',
     switchRoutesChartReport: 'Biểu đồ lộ trình',
+  },
+  holidayReportData: {
+    switchHolidaySummaryReport: 'Báo cáo tổng hợp ngày lễ',
+    switchHolidayRoutesChartReport: 'Biểu đồ lộ trình ngày lễ',
   },
   patrolDetailReport: {
     title: 'Báo cáo chi tiết tuần tra',

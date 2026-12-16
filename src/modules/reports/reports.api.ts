@@ -1874,6 +1874,9 @@ export async function fetchIncorrectScanLogRows(
 
 const SECURITY_ROLE_ID = 4
 
+// Holiday patrol shifts are planned under a dedicated role; holiday report pages query with this.
+export const HOLIDAY_PATROL_SHIFT_ROLE_ID = 3
+
 function normalizeDateOnly(value: Date) {
   const y = value.getFullYear()
   const m = String(value.getMonth() + 1).padStart(2, '0')
@@ -2041,15 +2044,15 @@ function clearPatrolSummaryDetailContextCache() {
   patrolSummaryDetailContextCache.clear()
 }
 
-async function fetchPlannedPatrolShiftByDateCached(date: Date) {
-  const cacheKey = buildLocalDateCacheKey(date)
+async function fetchPlannedPatrolShiftByDateCached(date: Date, roleId = SECURITY_ROLE_ID) {
+  const cacheKey = `${roleId}::${buildLocalDateCacheKey(date)}`
   const cached = plannedPatrolShiftDayCache.get(cacheKey)
   if (cached) return cached
 
   const existingPromise = plannedPatrolShiftDayPromiseCache.get(cacheKey)
   if (existingPromise) return existingPromise
 
-  const promise = fetchPlannedPatrolShiftByDate(date)
+  const promise = fetchPlannedPatrolShiftByDate(date, roleId)
     .then((rows) => {
       plannedPatrolShiftDayCache.set(cacheKey, rows)
       plannedPatrolShiftDayPromiseCache.delete(cacheKey)
@@ -2086,24 +2089,32 @@ function dedupePlannedPatrolShiftViews(views: ApiPlannedPatrolShiftView[]) {
   return [...map.values()]
 }
 
-async function fetchPlannedPatrolShiftByDateRangeCached(dateFrom: Date, dateTo: Date) {
+async function fetchPlannedPatrolShiftByDateRangeCached(
+  dateFrom: Date,
+  dateTo: Date,
+  roleId = SECURITY_ROLE_ID,
+) {
   const dates = eachDateInclusive(dateFrom, dateTo)
   const concurrency = 3
   const results: ApiPlannedPatrolShiftView[] = []
 
   for (let index = 0; index < dates.length; index += concurrency) {
     const chunk = dates.slice(index, index + concurrency)
-    const rows = await Promise.all(chunk.map((date) => fetchPlannedPatrolShiftByDateCached(date)))
+    const rows = await Promise.all(chunk.map((date) => fetchPlannedPatrolShiftByDateCached(date, roleId)))
     results.push(...rows.flat())
   }
 
   return dedupePlannedPatrolShiftViews(results)
 }
 
-async function fetchPlannedPatrolShiftRange(dateFrom: Date, dateTo: Date) {
+async function fetchPlannedPatrolShiftRange(
+  dateFrom: Date,
+  dateTo: Date,
+  roleId = SECURITY_ROLE_ID,
+) {
   const body = {
     ...buildPatrolRangeBody(dateFrom, dateTo),
-    roleId: SECURITY_ROLE_ID,
+    roleId,
   }
 
   try {
@@ -2117,7 +2128,7 @@ async function fetchPlannedPatrolShiftRange(dateFrom: Date, dateTo: Date) {
       normalizePagedData<ApiPlannedPatrolShiftView>(payload).items,
     )
   } catch (error) {
-    return fetchPlannedPatrolShiftByDateRangeCached(dateFrom, dateTo)
+    return fetchPlannedPatrolShiftByDateRangeCached(dateFrom, dateTo, roleId)
   }
 }
 
@@ -2195,12 +2206,12 @@ async function fetchPatrolShiftReportViews(dateFrom?: Date | null, dateTo?: Date
   return dedupePatrolShiftReportViews(normalizePagedData<ApiPatrolShiftReportView>(payload).items)
 }
 
-async function fetchPlannedPatrolShiftByDate(date: Date) {
+async function fetchPlannedPatrolShiftByDate(date: Date, roleId = SECURITY_ROLE_ID) {
   const body = {
     psDay: date.getDate(),
     psMonth: date.getMonth() + 1,
     psYear: date.getFullYear(),
-    roleId: SECURITY_ROLE_ID,
+    roleId,
   }
 
   const res = await http.post(endpoints.patrolShiftView.getList, body)
@@ -2571,13 +2582,14 @@ function buildRoutesChartHourLabel(view: ApiPlannedPatrolShiftView, actualAt: Da
 export async function fetchRoutesChartShiftNodes(
   from: Date,
   to: Date,
+  roleId = SECURITY_ROLE_ID,
 ): Promise<RoutesChartShiftNode[]> {
   if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime())) return []
   if (from.getTime() > to.getTime()) return []
 
   const windowStart = new Date(from)
   const windowEnd = resolveRoutesChartWindowEnd(windowStart, new Date(to))
-  const views = await fetchPlannedPatrolShiftRange(windowStart, windowEnd)
+  const views = await fetchPlannedPatrolShiftRange(windowStart, windowEnd, roleId)
 
   return views
     .filter((view: ApiPlannedPatrolShiftView) => hasActualPatrolData(view))
@@ -2616,6 +2628,7 @@ export async function fetchRoutesChartShiftNodes(
 export async function fetchPatrolSummaryRows(
   dateFrom: Date,
   dateTo: Date,
+  roleId = SECURITY_ROLE_ID,
 ): Promise<PatrolSummaryReportRow[]> {
   const from = new Date(dateFrom)
   const to = new Date(dateTo)
@@ -2634,7 +2647,7 @@ export async function fetchPatrolSummaryRows(
 
   const [actualShiftViews, allPlannedViews] = await Promise.all([
     fetchPatrolShiftReportViews(from, to),
-    fetchPlannedPatrolShiftByDateRangeCached(from, to),
+    fetchPlannedPatrolShiftByDateRangeCached(from, to, roleId),
   ])
 
   const actualViewsByDate = indexActualPatrolShiftViewsByDate(actualShiftViews)

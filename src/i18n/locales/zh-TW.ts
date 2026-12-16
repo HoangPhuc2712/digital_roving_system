@@ -77,6 +77,7 @@ const zhTW = {
     checkpoints: '檢查點',
     routes: '巡邏路線',
     holidays: '假日',
+    holidayReportsData: '假日報告數據',
     userInfo: '使用者資訊',
     tutorial: '教學',
     organizations: '組織架構',
@@ -266,6 +267,10 @@ const zhTW = {
     switchPatrolDetailReport: '巡邏詳細報告',
     switchPatrolSummaryReport: '巡邏總結報告',
     switchRoutesChartReport: '路線圖表報告',
+  },
+  holidayReportData: {
+    switchHolidaySummaryReport: '假日總結報告',
+    switchHolidayRoutesChartReport: '假日路線圖表',
   },
   patrolDetailReport: {
     title: '巡邏詳細報告',

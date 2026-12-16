@@ -91,6 +91,18 @@ const items = computed<BreadcrumbItem[]>(() => {
         { label: t('breadcrumb.reportsData'), to: { name: 'patrol-detail-reports' } },
         { label: t('breadcrumb.routesChartReport') },
       ]
+    case 'holiday-summary-reports':
+      return [
+        root,
+        { label: t('breadcrumb.holidayReportsData'), to: { name: 'holiday-summary-reports' } },
+        { label: t('holidayReportData.switchHolidaySummaryReport') },
+      ]
+    case 'holiday-routes-chart-reports':
+      return [
+        root,
+        { label: t('breadcrumb.holidayReportsData'), to: { name: 'holiday-summary-reports' } },
+        { label: t('holidayReportData.switchHolidayRoutesChartReport') },
+      ]
     default:
       return [root]
   }

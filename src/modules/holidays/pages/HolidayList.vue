@@ -435,6 +435,7 @@ async function handleHolidayFormSubmit(payload: { submit: (actor_id: string) => 
     </BaseDataTable>
 
     <BaseConfirmDelete
+      :header="t('common.confirmDeleteHeader')"
       :visible="confirmDeleteVisible"
       :message="confirmDeleteMessage"
       :loading="confirmDeleteLoading"

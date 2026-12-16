@@ -181,12 +181,16 @@ watch(
       path === '/patrol-detail-reports' ||
       path === '/patrol-summary-reports' ||
       path === '/routes-chart-reports' ||
+      path === '/holiday-summary-reports' ||
+      path === '/holiday-routes-chart-reports' ||
       path.startsWith('/reports/') ||
       path.startsWith('/gps-log-reports/') ||
       path.startsWith('/incorrect-scan-reports/') ||
       path.startsWith('/ctpat-reports/') ||
       path.startsWith('/patrol-detail-reports/') ||
-      path.startsWith('/patrol-summary-reports/')
+      path.startsWith('/patrol-summary-reports/') ||
+      path.startsWith('/holiday-summary-reports/') ||
+      path.startsWith('/holiday-routes-chart-reports/')
     ) {
       reportsOpen.value = true
     }
@@ -240,12 +244,22 @@ function isReportsGroupActive() {
     route.path === '/patrol-detail-reports' ||
     route.path === '/patrol-summary-reports' ||
     route.path === '/routes-chart-reports' ||
+    route.path === '/holiday-summary-reports' ||
+    route.path === '/holiday-routes-chart-reports' ||
     route.path.startsWith('/reports/') ||
     route.path.startsWith('/gps-log-reports/') ||
     route.path.startsWith('/incorrect-scan-reports/') ||
     route.path.startsWith('/ctpat-reports/') ||
     route.path.startsWith('/patrol-detail-reports/') ||
-    route.path.startsWith('/patrol-summary-reports/')
+    route.path.startsWith('/patrol-summary-reports/') ||
+    route.path.startsWith('/holiday-summary-reports/') ||
+    route.path.startsWith('/holiday-routes-chart-reports/')
+  )
+}
+
+function isHolidayReportsGroupActive() {
+  return (
+    isActivePath('/holiday-summary-reports') || isActivePath('/holiday-routes-chart-reports')
   )
 }
 
@@ -346,6 +360,28 @@ function toggleReports() {
                     <span class="flex items-center gap-3">
                       <i class="pi pi-file"></i>
                       <span>{{ t('breadcrumb.reportsData') }}</span>
+                    </span>
+                  </a>
+                </RouterLink>
+
+                <RouterLink
+                  :to="{ name: 'holiday-summary-reports' }"
+                  custom
+                  v-slot="{ href, navigate }"
+                >
+                  <a
+                    :href="href"
+                    :class="subItemClass(isHolidayReportsGroupActive())"
+                    @click="
+                      (event) => {
+                        navigate(event)
+                        closeMobile()
+                      }
+                    "
+                  >
+                    <span class="flex items-center gap-3">
+                      <i class="pi pi-calendar"></i>
+                      <span>{{ t('breadcrumb.holidayReportsData') }}</span>
                     </span>
                   </a>
                 </RouterLink>

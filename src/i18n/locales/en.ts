@@ -77,6 +77,7 @@ const en = {
     checkpoints: 'Check Points',
     routes: 'Patrol Routes',
     holidays: 'Holidays',
+    holidayReportsData: 'Holiday Report Data',
     userInfo: 'User Information',
     tutorial: 'Tutorial',
     organizations: 'Organizations',
@@ -267,6 +268,10 @@ const en = {
     switchPatrolDetailReport: 'Patrol Detail Report',
     switchPatrolSummaryReport: 'Patrol Summary Report',
     switchRoutesChartReport: 'Routes Chart Report',
+  },
+  holidayReportData: {
+    switchHolidaySummaryReport: 'Holiday Summary Report',
+    switchHolidayRoutesChartReport: 'Holiday Routes Chart Report',
   },
   patrolDetailReport: {
     title: 'Patrol Detail Report',

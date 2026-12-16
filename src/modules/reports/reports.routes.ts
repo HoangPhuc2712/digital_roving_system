@@ -41,4 +41,16 @@ export const reportsRoutes = [
     component: () => import('@/modules/reports/pages/RoutesChartReportList.vue'),
     meta: { permission: ['reports.view_all', 'reports.view_mine'] },
   },
+  {
+    path: 'holiday-summary-reports',
+    name: 'holiday-summary-reports',
+    component: () => import('@/modules/reports/pages/HolidayPatrolSummaryReportList.vue'),
+    meta: { permission: ['reports.view_all', 'reports.view_mine'] },
+  },
+  {
+    path: 'holiday-routes-chart-reports',
+    name: 'holiday-routes-chart-reports',
+    component: () => import('@/modules/reports/pages/HolidayRoutesChartReportList.vue'),
+    meta: { permission: ['reports.view_all', 'reports.view_mine'] },
+  },
 ]

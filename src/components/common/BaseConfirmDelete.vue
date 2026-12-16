@@ -19,19 +19,19 @@
     <template #footer>
       <div class="flex justify-end gap-2">
         <BaseIconButton
-          label="Cancel"
+          :label="t('common.cancel')"
           icon="pi pi-times"
           size="small"
-          severity="danger"
+          severity="secondary"
           outlined
           :disabled="props.loading"
           @click="onCancel"
         />
         <BaseIconButton
-          label="Delete"
+          :label="t('common.delete')"
           icon="pi pi-trash"
           size="small"
-          severity="success"
+          severity="danger"
           :loading="props.loading"
           :disabled="props.loading"
           @click="emit('confirm')"
@@ -45,6 +45,9 @@
 import Dialog from 'primevue/dialog'
 import BaseButton from '@/components/common/buttons/BaseButton.vue'
 import BaseIconButton from './buttons/BaseIconButton.vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n({ useScope: 'global' })
 
 const props = withDefaults(
   defineProps<{
