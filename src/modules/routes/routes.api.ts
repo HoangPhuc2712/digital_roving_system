@@ -56,6 +56,7 @@ type ApiRouteView = {
   roleCode?: string
   roleName?: string
   routePriority: number
+  isHoliday?: boolean
   createdAt?: string
   updatedAt?: string
   routeDetails?: ApiRouteDetail[]
@@ -183,6 +184,7 @@ function mapRouteView(
     route_priority: Number(v.routePriority ?? 0),
     route_min_minute: Number(v.routeMinMinute ?? 0),
     route_max_minute: Number(v.routeMaxMinute ?? 0),
+    is_holiday: Boolean(v.isHoliday ?? false),
 
     area_id: Number(v.areaId ?? 0),
     area_code: String(v.areaCode ?? ''),
@@ -247,15 +249,19 @@ export async function fetchScanPointsByArea(
   const list = await fetchCheckpointListByRouteScope(Number(roleId))
 
   return list
-    .map((cp) => ({
-      value: Number(cp.cpId ?? 0),
-      cpCode: String(cp.cpCode ?? ''),
-      cpName: String(cp.cpName ?? ''),
-      cpQr: String(cp.cpQr ?? ''),
-      cpPriority: Number(cp.cpPriority ?? 0) || undefined,
-      areaId: Number(cp.areaId ?? 0),
-      label: `${cp.cpCode ?? cp.cpId} - ${cp.cpName ?? ''}`,
-    }))
+    .map((cp) => {
+      const cpPriority = Number(cp.cpPriority ?? 0) || undefined
+
+      return {
+        value: Number(cp.cpId ?? 0),
+        cpCode: String(cp.cpCode ?? ''),
+        cpName: String(cp.cpName ?? ''),
+        cpQr: String(cp.cpQr ?? ''),
+        cpPriority,
+        areaId: Number(cp.areaId ?? 0),
+        label: `${cp.cpCode ?? cp.cpId} - ${cp.cpName ?? ''}${cpPriority ? ` (${cpPriority})` : ''}`,
+      }
+    })
     .filter((x) => x.value > 0)
     .sort((a, b) => a.cpCode.localeCompare(b.cpCode))
 }
@@ -338,6 +344,7 @@ export async function fetchRouteById(routeId: number, roleOptions: RoleOption[] 
     route_priority: row.route_priority,
     route_min_minute: row.route_min_minute,
     route_max_minute: row.route_max_minute,
+    is_holiday: row.is_holiday,
     details: row.details.map((d) => ({ ...d })),
   }
 }
@@ -349,6 +356,7 @@ export async function createRouteMock(payload: {
   route_priority: number
   route_min_minute: number
   route_max_minute: number
+  is_holiday: boolean
   details: RouteDetailModel[]
   actor_id: string
 }) {
@@ -365,6 +373,7 @@ export async function createRouteMock(payload: {
     routeMaxMinute: Number(payload.route_max_minute ?? 0),
     areaId: payload.area_id,
     roleId: Number(payload.role_id ?? 0),
+    isHoliday: Boolean(payload.is_holiday),
     routePriority: Number(payload.route_priority ?? 0),
     createdBy: payload.actor_id,
     updatedBy: payload.actor_id,
@@ -391,6 +400,7 @@ export async function updateRouteMock(payload: {
   route_priority: number
   route_min_minute: number
   route_max_minute: number
+  is_holiday: boolean
   details: RouteDetailModel[]
   actor_id: string
 }) {
@@ -407,6 +417,7 @@ export async function updateRouteMock(payload: {
     routeMaxMinute: Number(payload.route_max_minute ?? 0),
     areaId: payload.area_id,
     roleId: Number(payload.role_id ?? 0),
+    isHoliday: Boolean(payload.is_holiday),
     routePriority: Number(payload.route_priority ?? 0),
     updatedBy: payload.actor_id,
     routeDetails: details,

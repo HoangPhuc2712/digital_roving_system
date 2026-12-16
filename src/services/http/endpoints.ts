@@ -62,6 +62,13 @@ export const endpoints = {
     getList: '/routeview/getqueryresult',
     getOne: (routeId: number | string) => `/routeview/getone/${routeId}`,
   },
+  holiday: {
+    queryResult: '/holiday/hc/queryresult',
+    getOne: (id: number | string) => `/holiday/hc/getone/${id}`,
+    create: '/holiday/hc/create',
+    update: (id: number | string) => `/holiday/hc/update/${id}`,
+    delete: (id: number | string) => `/holiday/hc/delete/${id}`,
+  },
   pointReportView: {
     getList: '/pointreportview/getqueryresult',
     getAll: '/pointreportview/getlist',

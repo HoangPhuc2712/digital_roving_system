@@ -8,6 +8,7 @@ export type PermissionKey =
   | 'areas.manage'
   | 'checkpoints.manage'
   | 'routes.manage'
+  | 'holidays.manage'
   | 'settings.manage'
 
 const ALL_KEYS: PermissionKey[] = [
@@ -20,6 +21,7 @@ const ALL_KEYS: PermissionKey[] = [
   'areas.manage',
   'checkpoints.manage',
   'routes.manage',
+  'holidays.manage',
   'settings.manage',
 ]
 
@@ -76,6 +78,7 @@ const MENU_NAME_TO_PERMS: Record<string, PermissionKey[]> = {
   USERS: ['users.manage'],
   AREAS: ['areas.manage', 'checkpoints.manage'],
   ROUTES: ['routes.manage'],
+  HOLIDAYS: ['holidays.manage'],
   REPORTS: ['reports.view_mine'],
   TUTORIAL: [],
 }

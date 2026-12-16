@@ -41,6 +41,8 @@ const items = computed<BreadcrumbItem[]>(() => {
       ]
     case 'routes':
       return [root, { label: t('breadcrumb.routes') }]
+    case 'holidays':
+      return [root, { label: t('breadcrumb.holidays') }]
     case 'user-info':
       return [root, { label: t('breadcrumb.userInfo') }]
     case 'tutorial':
