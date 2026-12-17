@@ -323,6 +323,16 @@ export async function fetchRouteRows(roleOptions: RoleOption[] = []): Promise<Ro
   return result.items
 }
 
+// routeview/getbaselist — same request shape as getqueryresult but the response is NOT paged,
+// so it returns every route matching the payload in one call.
+export async function fetchRouteBaseListRows(roleId: number): Promise<RouteRow[]> {
+  const res = await http.post(endpoints.routeView.getBaseList, { roleId })
+  const env = ensureSuccess<ApiRouteView[] | ApiRouteView | { items?: ApiRouteView[] }>(res.data)
+  const list = normalizePagedData<ApiRouteView>(env.data).items
+
+  return sortRouteRows(list.map((v) => mapRouteView(v)))
+}
+
 export async function fetchRouteById(routeId: number, roleOptions: RoleOption[] = []) {
   const res = await http.get(endpoints.routeView.getOne(routeId))
   const data = ensureSuccess<ApiRouteView>(res.data).data

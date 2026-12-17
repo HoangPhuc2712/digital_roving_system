@@ -1872,7 +1872,7 @@ export async function fetchIncorrectScanLogRows(
   }
 }
 
-const SECURITY_ROLE_ID = 4
+export const SECURITY_ROLE_ID = 4
 
 // Holiday patrol shifts are planned under a dedicated role; holiday report pages query with this.
 export const HOLIDAY_PATROL_SHIFT_ROLE_ID = 3

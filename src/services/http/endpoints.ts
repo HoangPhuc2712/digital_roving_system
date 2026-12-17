@@ -60,6 +60,7 @@ export const endpoints = {
   },
   routeView: {
     getList: '/routeview/getqueryresult',
+    getBaseList: '/routeview/getbaselist',
     getOne: (routeId: number | string) => `/routeview/getone/${routeId}`,
   },
   holiday: {
