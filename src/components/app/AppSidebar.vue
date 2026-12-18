@@ -37,6 +37,7 @@ type MenuCategoryView = {
   mcName: string
   mcActive: boolean
   mcPriority: number
+  platform?: string
 }
 
 function ensureSuccess<T>(payload: any): ApiEnvelope<T> {
@@ -101,20 +102,59 @@ const MENU_MAP: Record<string, Omit<NavItem, 'key' | 'priority' | 'label'>> = {
   TUTORIAL: { to: '/tutorial', icon: 'pi pi-info', prefix: '/tutorial' },
 }
 
-const allowedMenuNames = computed(() => {
-  const raw = (auth.user as any)?.allow_views ?? (auth.user as any)?.allowViews ?? []
-  const arr = Array.isArray(raw) ? raw : []
-  const set = new Set<string>()
+// Website project: only Website-platform menu permissions count. Items without a
+// platform are legacy data and are treated as Website.
+function isWebsitePlatformItem(item: any) {
+  const platform = String(item?.platform ?? '').trim().toUpperCase()
+  return !platform || platform === 'WEBSITE'
+}
 
-  for (const it of arr) {
+function getAllowViewRows() {
+  const raw = (auth.user as any)?.allow_views ?? (auth.user as any)?.allowViews ?? []
+  return Array.isArray(raw) ? raw : []
+}
+
+// Website menu permissions of the user, keyed by mcId (stable across renames)…
+const allowedMenuIds = computed(() => {
+  const set = new Set<number>()
+  for (const it of getAllowViewRows()) {
+    if (it?.mcActive === false) continue
+    if (!isWebsitePlatformItem(it)) continue
+    const id = Number(it?.mcId ?? 0)
+    if (id > 0) set.add(id)
+  }
+  return set
+})
+
+// …and by normalized mcName as fallback for legacy rows without mcId.
+const allowedMenuNames = computed(() => {
+  const set = new Set<string>()
+  for (const it of getAllowViewRows()) {
     const name = normalizeMenuName(it?.mcName)
     if (!name) continue
     if (it?.mcActive === false) continue
+    if (!isWebsitePlatformItem(it)) continue
     set.add(name)
   }
-
   return set
 })
+
+// MENU_MAP lookup tolerating singular/plural backend names ("Role" → ROLES).
+// Returns the canonical MENU_MAP key so key-dependent template branches
+// (REPORTS submenu, AREAS group) keep working regardless of backend naming.
+function resolveMenuEntry(mcName?: string) {
+  const key = normalizeMenuName(mcName)
+  if (!key) return undefined
+
+  const candidates = [key, `${key}S`, key.endsWith('S') ? key.slice(0, -1) : '']
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    const meta = MENU_MAP[candidate]
+    if (meta) return { key: candidate, meta }
+  }
+
+  return undefined
+}
 
 const navItems = computed<NavItem[]>(() => {
   const items: NavItem[] = []
@@ -129,39 +169,51 @@ const navItems = computed<NavItem[]>(() => {
     priority: 0,
   })
 
+  const allowViewRows = getAllowViewRows()
+
   const base =
     Array.isArray(menuCategories.value) && menuCategories.value.length
       ? menuCategories.value
-      : (() => {
-          const raw = (auth.user as any)?.allow_views ?? (auth.user as any)?.allowViews ?? []
-          const arr = Array.isArray(raw) ? raw : []
-          return arr.map((x: any, idx: number) => ({
-            mcId: Number(x?.mcId ?? 0),
-            mcCode: String(x?.mcCode ?? ''),
-            mcName: String(x?.mcName ?? ''),
-            mcActive: x?.mcActive !== false,
-            mcPriority: Number(x?.mcPriority ?? idx + 1),
-          }))
-        })()
+      : allowViewRows.map((x: any, idx: number) => ({
+          mcId: Number(x?.mcId ?? 0),
+          mcCode: String(x?.mcCode ?? ''),
+          mcName: String(x?.mcName ?? ''),
+          mcActive: x?.mcActive !== false,
+          mcPriority: Number(x?.mcPriority ?? idx + 1),
+          platform: String(x?.platform ?? ''),
+        }))
 
-  const allowed = allowedMenuNames.value
+  const allowedIds = allowedMenuIds.value
+  const allowedNames = allowedMenuNames.value
+  // menucategoryview/getlist returns BOTH platforms' rows without a platform field,
+  // so identical mcNames (e.g. Website + Mobile Tutorial/Report) must render only once.
+  const seenMenus = new Set<string>()
 
   for (const mc of base) {
+    // Skip rows flagged as Mobile-platform (allow_views fallback rows carry the field).
+    if (!isWebsitePlatformItem(mc)) continue
+
     const menuName = normalizeMenuName((mc as any).mcName)
     if (!menuName) continue
     if ((mc as any).mcActive === false) continue
-    if (allowed.size > 0 && !allowed.has(menuName)) continue
 
-    const meta = MENU_MAP[menuName]
-    if (!meta) continue
+    // Match the user's Website allow_views by mcId first, falling back to the
+    // normalized mcName for legacy rows without mcId.
+    const mcId = Number((mc as any).mcId ?? 0)
+    if (allowViewRows.length > 0 && !allowedIds.has(mcId) && !allowedNames.has(menuName)) continue
+
+    const entry = resolveMenuEntry((mc as any).mcName)
+    if (!entry) continue
+    if (seenMenus.has(menuName)) continue
+    seenMenus.add(menuName)
 
     const label = translateMenuCategoryName(String((mc as any).mcName ?? ''), t) || menuName
     items.push({
-      key: menuName,
+      key: entry.key,
       label: label || menuName,
-      to: meta.to,
-      icon: meta.icon,
-      prefix: meta.prefix,
+      to: entry.meta.to,
+      icon: entry.meta.icon,
+      prefix: entry.meta.prefix,
       priority: Number((mc as any).mcPriority ?? 999),
     })
   }
