@@ -40,9 +40,7 @@ const props = withDefaults(
   { holiday: false },
 )
 
-const store = props.holiday
-  ? useHolidayPatrolSummaryReportsStore()
-  : usePatrolSummaryReportsStore()
+const store = props.holiday ? useHolidayPatrolSummaryReportsStore() : usePatrolSummaryReportsStore()
 const { t, locale } = useI18n()
 const exporting = ref(false)
 const autoLoadEnabled = ref(false)
@@ -73,6 +71,15 @@ const pageTitle = computed(() =>
     : t('patrolSummaryReportList.title'),
 )
 
+// Holiday pages show an explicit empty message when the filter range has no holiday days.
+// outsideHolidayRange only exists on the holiday store; safe since props.holiday short-circuits.
+const holidayNoData = computed(
+  () =>
+    props.holiday &&
+    (store as unknown as { outsideHolidayRange?: boolean }).outsideHolidayRange === true &&
+    !store.loading,
+)
+
 const reportSwitchButtons = computed(() => {
   if (props.holiday) {
     return [
@@ -80,9 +87,9 @@ const reportSwitchButtons = computed(() => {
         label: t('holidayReportData.switchHolidaySummaryReport'),
         icon: 'pi pi-chart-line',
         size: 'small',
-        severity: (route.name === 'holiday-summary-reports'
-          ? 'info'
-          : 'secondary') as 'info' | 'secondary',
+        severity: (route.name === 'holiday-summary-reports' ? 'info' : 'secondary') as
+          | 'info'
+          | 'secondary',
         outlined: route.name !== 'holiday-summary-reports',
         onClick: () => router.push({ name: 'holiday-summary-reports' }),
       },
@@ -90,9 +97,9 @@ const reportSwitchButtons = computed(() => {
         label: t('holidayReportData.switchHolidayRoutesChartReport'),
         icon: 'pi pi-chart-bar',
         size: 'small',
-        severity: (route.name === 'holiday-routes-chart-reports'
-          ? 'info'
-          : 'secondary') as 'info' | 'secondary',
+        severity: (route.name === 'holiday-routes-chart-reports' ? 'info' : 'secondary') as
+          | 'info'
+          | 'secondary',
         outlined: route.name !== 'holiday-routes-chart-reports',
         onClick: () => router.push({ name: 'holiday-routes-chart-reports' }),
       },
@@ -299,7 +306,8 @@ async function onClear() {
 async function onExport() {
   exporting.value = true
   try {
-    const { exportPatrolSummaryReportXlsx } = await import('@/services/export/patrolSummaryReport.export')
+    const { exportPatrolSummaryReportXlsx } =
+      await import('@/services/export/patrolSummaryReport.export')
     const chartBase64 = chartCardRef.value?.getBase64Image() || ''
 
     await exportPatrolSummaryReportXlsx({
@@ -355,7 +363,17 @@ async function onExport() {
         @clear="onClear"
       />
 
+      <div
+        v-if="holidayNoData"
+        class="flex min-h-[320px] flex-col items-center justify-center gap-3 text-slate-500"
+      >
+        <i class="pi pi-inbox !text-2xl" aria-hidden="true"></i>
+        <div class="text-center text-xl italic">
+          {{ t('holidayReportData.noDataFound') }}
+        </div>
+      </div>
       <PatrolSummaryTable
+        v-else
         :groupedRows="groupedRows"
         :loading="store.loading"
         @open-missed-details="openMissedDetails"
@@ -404,6 +422,7 @@ async function onExport() {
     />
 
     <PatrolSummaryChartCard
+      v-if="!holidayNoData"
       ref="chartCardRef"
       :labels="store.chartLabels"
       :datasets="store.chartDatasets"

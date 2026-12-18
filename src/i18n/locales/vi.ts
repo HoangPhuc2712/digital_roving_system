@@ -272,6 +272,7 @@ const vi = {
   holidayReportData: {
     switchHolidaySummaryReport: 'Báo cáo tổng hợp ngày lễ',
     switchHolidayRoutesChartReport: 'Biểu đồ lộ trình ngày lễ',
+    noDataFound: 'Không tìm thấy dữ liệu báo cáo ngày lễ',
   },
   patrolDetailReport: {
     title: 'Báo cáo chi tiết tuần tra',

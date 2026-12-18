@@ -34,6 +34,15 @@ const pageTitle = computed(() =>
     : t('routesChartReportList.title'),
 )
 
+// Holiday pages show an explicit empty message when the filter range has no holiday days.
+// outsideHolidayRange only exists on the holiday store; safe since props.holiday short-circuits.
+const holidayNoData = computed(
+  () =>
+    props.holiday &&
+    (store as unknown as { outsideHolidayRange?: boolean }).outsideHolidayRange === true &&
+    !store.loading,
+)
+
 const reportSwitchButtons = computed(() => {
   if (props.holiday) {
     return [
@@ -170,18 +179,28 @@ async function onClear() {
     </Toolbar>
 
     <div class="space-y-4">
-      <RoutesChartCard
-        v-for="routeRow in store.rows"
-        :key="routeRow.route_id"
-        :routeCode="routeRow.route_code"
-        :routeName="routeRow.route_name"
-        :minMinute="routeRow.route_min_minute"
-        :maxMinute="routeRow.route_max_minute"
-        :averageMinute="routeRow.average_minute"
-        :labels="routeRow.labels"
-        :values="routeRow.values"
-        :tooltipTitles="routeRow.tooltip_titles"
-      />
+      <div
+        v-if="holidayNoData"
+        class="flex min-h-[320px] flex-col items-center justify-center gap-3 text-slate-500"
+      >
+        <i class="pi pi-inbox text-4xl text-slate-300" aria-hidden="true"></i>
+        <div class="text-center">{{ t('holidayReportData.noDataFound') }}</div>
+      </div>
+
+      <template v-else>
+        <RoutesChartCard
+          v-for="routeRow in store.rows"
+          :key="routeRow.route_id"
+          :routeCode="routeRow.route_code"
+          :routeName="routeRow.route_name"
+          :minMinute="routeRow.route_min_minute"
+          :maxMinute="routeRow.route_max_minute"
+          :averageMinute="routeRow.average_minute"
+          :labels="routeRow.labels"
+          :values="routeRow.values"
+          :tooltipTitles="routeRow.tooltip_titles"
+        />
+      </template>
     </div>
   </div>
 </template>

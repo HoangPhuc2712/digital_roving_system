@@ -65,6 +65,7 @@ export const endpoints = {
   },
   holiday: {
     queryResult: '/holiday/queryresult',
+    getBaseList: '/holiday/getbaselist',
     getOne: (id: number | string) => `/holiday/getone/${id}`,
     create: '/holiday/create',
     update: (id: number | string) => `/holiday/update/${id}`,

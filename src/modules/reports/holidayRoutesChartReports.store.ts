@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { fetchRouteBaseListRows } from '@/modules/routes/routes.api'
 import { fetchRoutesChartShiftNodes, HOLIDAY_PATROL_SHIFT_ROLE_ID } from './reports.api'
+import { fetchHolidayBaseList, intersectRangeWithHolidays } from '@/modules/holidays/holidays.api'
 import type { RoutesChartRouteCard } from './reports.types'
 
 function startOfToday() {
@@ -22,6 +23,9 @@ export const useHolidayRoutesChartReportsStore = defineStore('holidayRoutesChart
     loading: false,
     filterDateFrom: startOfToday() as Date | null,
     filterDateTo: endOfToday() as Date | null,
+
+    // True when the filter range overlaps no holiday date range at all.
+    outsideHolidayRange: false,
   }),
 
   actions: {
@@ -31,9 +35,24 @@ export const useHolidayRoutesChartReportsStore = defineStore('holidayRoutesChart
         const from = this.filterDateFrom ?? startOfToday()
         const to = this.filterDateTo ?? endOfToday()
 
+        // Only days inside holiday date ranges may appear on holiday report pages:
+        // clamp the filter range to the holiday overlap, or show empty data.
+        const holidays = await fetchHolidayBaseList()
+        const clamped = intersectRangeWithHolidays(from, to, holidays)
+
+        if (!clamped) {
+          this.rows = []
+          this.outsideHolidayRange = true
+          return
+        }
+
+        this.outsideHolidayRange = false
+
         const [routeRows, shiftNodes] = await Promise.all([
           fetchRouteBaseListRows(HOLIDAY_PATROL_SHIFT_ROLE_ID).catch(() => []),
-          fetchRoutesChartShiftNodes(from, to, HOLIDAY_PATROL_SHIFT_ROLE_ID).catch(() => []),
+          fetchRoutesChartShiftNodes(clamped.from, clamped.to, HOLIDAY_PATROL_SHIFT_ROLE_ID).catch(
+            () => [],
+          ),
         ])
 
         const sortedRouteRows = routeRows.slice().sort((a, b) => {

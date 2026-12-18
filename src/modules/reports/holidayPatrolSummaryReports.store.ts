@@ -5,6 +5,7 @@ import {
   fetchReportRouteFilterOptions,
   HOLIDAY_PATROL_SHIFT_ROLE_ID,
 } from './reports.api'
+import { fetchHolidayBaseList, intersectRangeWithHolidays } from '@/modules/holidays/holidays.api'
 import type {
   PatrolSummaryDetailKind,
   PatrolSummaryInsufficientPatrolDetailRow,
@@ -38,6 +39,9 @@ export const useHolidayPatrolSummaryReportsStore = defineStore('holidayPatrolSum
     filterDateTo: endOfToday() as Date | null,
 
     areaLabelMap: {} as Record<number, string>,
+
+    // True when the filter range overlaps no holiday date range at all.
+    outsideHolidayRange: false,
   }),
 
   getters: {
@@ -110,8 +114,21 @@ export const useHolidayPatrolSummaryReportsStore = defineStore('holidayPatrolSum
         const from = this.filterDateFrom ?? startOfToday()
         const to = this.filterDateTo ?? endOfToday()
 
+        // Only days inside holiday date ranges may appear on holiday report pages:
+        // clamp the filter range to the holiday overlap, or show empty data.
+        const holidays = await fetchHolidayBaseList()
+        const clamped = intersectRangeWithHolidays(from, to, holidays)
+
+        if (!clamped) {
+          this.rows = []
+          this.outsideHolidayRange = true
+          return
+        }
+
+        this.outsideHolidayRange = false
+
         const [rows] = await Promise.all([
-          fetchPatrolSummaryRows(from, to, HOLIDAY_PATROL_SHIFT_ROLE_ID),
+          fetchPatrolSummaryRows(clamped.from, clamped.to, HOLIDAY_PATROL_SHIFT_ROLE_ID),
           this.ensureAreaLabelMapLoaded(),
         ])
 

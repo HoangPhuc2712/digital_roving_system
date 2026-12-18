@@ -271,6 +271,7 @@ const zhTW = {
   holidayReportData: {
     switchHolidaySummaryReport: '假日總結報告',
     switchHolidayRoutesChartReport: '假日路線圖表',
+    noDataFound: '未找到假日報告數據',
   },
   patrolDetailReport: {
     title: '巡邏詳細報告',

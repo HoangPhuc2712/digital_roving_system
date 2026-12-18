@@ -271,6 +271,7 @@ const zhCN = {
   holidayReportData: {
     switchHolidaySummaryReport: '节假日总结报告',
     switchHolidayRoutesChartReport: '节假日路线图表',
+    noDataFound: '未找到节假日报告数据',
   },
   patrolDetailReport: {
     title: '巡逻详细报告',

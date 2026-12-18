@@ -272,6 +272,7 @@ const en = {
   holidayReportData: {
     switchHolidaySummaryReport: 'Holiday Summary Report',
     switchHolidayRoutesChartReport: 'Holiday Routes Chart Report',
+    noDataFound: 'No holiday report data found',
   },
   patrolDetailReport: {
     title: 'Patrol Detail Report',

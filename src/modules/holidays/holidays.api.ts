@@ -97,6 +97,50 @@ export async function fetchHolidayById(id: number) {
   return mapHolidayItem(ensureSuccess<ApiHolidayItem>(res.data).data)
 }
 
+// Unpaged holiday list used by the holiday report pages to validate filter ranges.
+export async function fetchHolidayBaseList(): Promise<HolidayRow[]> {
+  try {
+    const res = await http.post(endpoints.holiday.getBaseList, {})
+    const env = ensureSuccess<ApiHolidayItem[] | ApiHolidayItem | { items?: ApiHolidayItem[] }>(
+      res.data,
+    )
+    return normalizePagedData<ApiHolidayItem>(env.data).items.map(mapHolidayItem)
+  } catch {
+    // Without holiday ranges the holiday pages must show empty data (fail closed).
+    return []
+  }
+}
+
+// Intersect the filter range with the union of holiday date ranges.
+// Returns null when the filter overlaps no holiday day (=> empty report data).
+export function intersectRangeWithHolidays(
+  from: Date,
+  to: Date,
+  holidays: HolidayRow[],
+): { from: Date; to: Date } | null {
+  let result: { from: Date; to: Date } | null = null
+
+  for (const holiday of holidays) {
+    const start = parseDateOnly(holiday.start_date)
+    const end = parseDateOnly(holiday.end_date)
+    if (!start || !end) continue
+
+    const overlapStart = start.getTime() > from.getTime() ? start : from
+    const overlapEnd = end.getTime() < to.getTime() ? end : to
+    if (overlapStart.getTime() > overlapEnd.getTime()) continue
+
+    if (!result) {
+      result = { from: new Date(overlapStart), to: new Date(overlapEnd) }
+      continue
+    }
+
+    if (overlapStart.getTime() < result.from.getTime()) result.from = new Date(overlapStart)
+    if (overlapEnd.getTime() > result.to.getTime()) result.to = new Date(overlapEnd)
+  }
+
+  return result
+}
+
 export async function createHolidayMock(payload: {
   name: string
   start_date: Date | null

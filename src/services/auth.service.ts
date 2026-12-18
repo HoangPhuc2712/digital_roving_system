@@ -175,6 +175,9 @@ export async function mockLogin(
     const res = await http.post(endpoints.user.validate, {
       userCode: user_code,
       userPassword: user_password,
+      // Tell the backend which platform is logging in so allowViews returns
+      // only the menus assigned for that platform.
+      platform: 'Website',
     })
 
     const payload = res?.data
