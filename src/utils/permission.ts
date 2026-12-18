@@ -64,6 +64,14 @@ type AllowViewItem = {
   mcCode?: string
   mcName?: string
   mcActive?: boolean
+  platform?: string
+}
+
+// This is the Website project: only Website-platform menu permissions grant access here.
+// Items without a platform are legacy data and are treated as Website.
+function isWebsitePlatformItem(item: AllowViewItem | null | undefined) {
+  const platform = String(item?.platform ?? '').trim().toUpperCase()
+  return !platform || platform === 'WEBSITE'
 }
 
 function normalizeMenuName(input?: string) {
@@ -83,6 +91,18 @@ const MENU_NAME_TO_PERMS: Record<string, PermissionKey[]> = {
   TUTORIAL: [],
 }
 
+// Lookup tolerating singular/plural backend menu names ("Role" → ROLES).
+function getMenuPermissionKeys(name?: string): PermissionKey[] | undefined {
+  const key = normalizeMenuName(name)
+  if (!key) return undefined
+  if (MENU_NAME_TO_PERMS[key]) return MENU_NAME_TO_PERMS[key]
+  if (MENU_NAME_TO_PERMS[`${key}S`]) return MENU_NAME_TO_PERMS[`${key}S`]
+  if (key.endsWith('S') && MENU_NAME_TO_PERMS[key.slice(0, -1)]) {
+    return MENU_NAME_TO_PERMS[key.slice(0, -1)]
+  }
+  return undefined
+}
+
 export function derivePermissionsFromAllowViews(
   allowViews?: AllowViewItem[] | null,
   roleAllowView?: string,
@@ -93,11 +113,10 @@ export function derivePermissionsFromAllowViews(
   if (!list.length) return perms
 
   for (const it of list) {
-    const name = normalizeMenuName(it?.mcName)
-    if (!name) continue
     if (it?.mcActive === false) continue
+    if (!isWebsitePlatformItem(it)) continue
 
-    const mapped = MENU_NAME_TO_PERMS[name]
+    const mapped = getMenuPermissionKeys(it?.mcName)
     if (!mapped) continue
     for (const p of mapped) perms.add(p)
   }

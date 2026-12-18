@@ -38,8 +38,20 @@ const allowCodeSet = computed(() => {
   const list = (auth.user as any)?.allowViews ?? (auth.user as any)?.allow_views ?? []
   const set = new Set<string>()
   for (const x of list) {
-    if (x?.mcActive === true && x?.mcName) {
-      set.add(normalizeMenuName(x.mcName))
+    // Website project: ignore Mobile-platform menu assignments.
+    const platform = String(x?.platform ?? '')
+      .trim()
+      .toUpperCase()
+    if (platform && platform !== 'WEBSITE') continue
+    if (x?.mcActive !== true || !x?.mcName) continue
+
+    // Backend mcNames may be singular ("Role") while card mcCodes are plural
+    // ("ROLES") — register both variants so neither naming breaks the gate.
+    const name = normalizeMenuName(x.mcName)
+    set.add(name)
+    set.add(`${name}S`)
+    if (name.endsWith('S')) {
+      set.add(name.slice(0, -1))
     }
   }
   return set

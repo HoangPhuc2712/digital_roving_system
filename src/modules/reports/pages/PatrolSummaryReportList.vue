@@ -15,6 +15,7 @@ import PatrolSummaryTimeProblemDialog from '@/modules/reports/components/PatrolS
 import PatrolSummaryInsufficientPatrolDialog from '@/modules/reports/components/PatrolSummaryInsufficientPatrolDialog.vue'
 import PatrolSummaryShiftProblemDialog from '@/modules/reports/components/PatrolSummaryShiftProblemDialog.vue'
 import { usePatrolSummaryReportsStore } from '@/modules/reports/patrolSummaryReports.store'
+import { useHolidayPatrolSummaryReportsStore } from '@/modules/reports/holidayPatrolSummaryReports.store'
 import { parseReportMailDateRange } from '@/modules/reports/reportMailLink'
 import type {
   PatrolSummaryInsufficientPatrolDetailRow,
@@ -31,7 +32,15 @@ type PatrolSummaryChartExpose = {
 const toast = useToast()
 const router = useRouter()
 const route = useRoute()
-const store = usePatrolSummaryReportsStore()
+
+const props = withDefaults(
+  defineProps<{
+    holiday?: boolean
+  }>(),
+  { holiday: false },
+)
+
+const store = props.holiday ? useHolidayPatrolSummaryReportsStore() : usePatrolSummaryReportsStore()
 const { t, locale } = useI18n()
 const exporting = ref(false)
 const autoLoadEnabled = ref(false)
@@ -55,32 +64,75 @@ const selectedShiftProblemDetailRows = ref<PatrolSummaryShiftProblemDetailRow[]>
 let filterLoadTimer: ReturnType<typeof setTimeout> | null = null
 
 const groupedRows = computed(() => store.groupedRows)
-const reportSwitchButtons = computed(() => [
-  {
-    label: t('reportDataButtonSwitch.switchPatrolDetailReport'),
-    icon: 'pi pi-file',
-    size: 'small',
-    severity: 'secondary' as const,
-    outlined: true,
-    onClick: () => router.push({ name: 'patrol-detail-reports' }),
-  },
-  {
-    label: t('reportDataButtonSwitch.switchPatrolSummaryReport'),
-    icon: 'pi pi-chart-line',
-    size: 'small',
-    severity: 'info' as const,
-    outlined: false,
-    onClick: () => router.push({ name: 'patrol-summary-reports' }),
-  },
-  {
-    label: t('reportDataButtonSwitch.switchRoutesChartReport'),
-    icon: 'pi pi-chart-bar',
-    size: 'small',
-    severity: 'secondary' as const,
-    outlined: true,
-    onClick: () => router.push({ name: 'routes-chart-reports' }),
-  },
-])
+
+const pageTitle = computed(() =>
+  props.holiday
+    ? t('holidayReportData.switchHolidaySummaryReport')
+    : t('patrolSummaryReportList.title'),
+)
+
+// Holiday pages show an explicit empty message when the filter range has no holiday days.
+// outsideHolidayRange only exists on the holiday store; safe since props.holiday short-circuits.
+const holidayNoData = computed(
+  () =>
+    props.holiday &&
+    (store as unknown as { outsideHolidayRange?: boolean }).outsideHolidayRange === true &&
+    !store.loading,
+)
+
+const reportSwitchButtons = computed(() => {
+  if (props.holiday) {
+    return [
+      {
+        label: t('holidayReportData.switchHolidaySummaryReport'),
+        icon: 'pi pi-chart-line',
+        size: 'small',
+        severity: (route.name === 'holiday-summary-reports' ? 'info' : 'secondary') as
+          | 'info'
+          | 'secondary',
+        outlined: route.name !== 'holiday-summary-reports',
+        onClick: () => router.push({ name: 'holiday-summary-reports' }),
+      },
+      {
+        label: t('holidayReportData.switchHolidayRoutesChartReport'),
+        icon: 'pi pi-chart-bar',
+        size: 'small',
+        severity: (route.name === 'holiday-routes-chart-reports' ? 'info' : 'secondary') as
+          | 'info'
+          | 'secondary',
+        outlined: route.name !== 'holiday-routes-chart-reports',
+        onClick: () => router.push({ name: 'holiday-routes-chart-reports' }),
+      },
+    ]
+  }
+
+  return [
+    {
+      label: t('reportDataButtonSwitch.switchPatrolDetailReport'),
+      icon: 'pi pi-file',
+      size: 'small',
+      severity: 'secondary' as const,
+      outlined: true,
+      onClick: () => router.push({ name: 'patrol-detail-reports' }),
+    },
+    {
+      label: t('reportDataButtonSwitch.switchPatrolSummaryReport'),
+      icon: 'pi pi-chart-line',
+      size: 'small',
+      severity: 'info' as const,
+      outlined: false,
+      onClick: () => router.push({ name: 'patrol-summary-reports' }),
+    },
+    {
+      label: t('reportDataButtonSwitch.switchRoutesChartReport'),
+      icon: 'pi pi-chart-bar',
+      size: 'small',
+      severity: 'secondary' as const,
+      outlined: true,
+      onClick: () => router.push({ name: 'routes-chart-reports' }),
+    },
+  ]
+})
 
 onMounted(async () => {
   const mailRange = parseReportMailDateRange(route.query)
@@ -254,12 +306,13 @@ async function onClear() {
 async function onExport() {
   exporting.value = true
   try {
-    const { exportPatrolSummaryReportXlsx } = await import('@/services/export/patrolSummaryReport.export')
+    const { exportPatrolSummaryReportXlsx } =
+      await import('@/services/export/patrolSummaryReport.export')
     const chartBase64 = chartCardRef.value?.getBase64Image() || ''
 
     await exportPatrolSummaryReportXlsx({
       rows: store.rows,
-      fileName: `patrol_summary_reports_${new Date().toISOString().slice(0, 10)}.xlsx`,
+      fileName: `${props.holiday ? 'holiday_' : ''}patrol_summary_reports_${new Date().toISOString().slice(0, 10)}.xlsx`,
       chartBase64,
     })
   } catch (e: any) {
@@ -279,7 +332,7 @@ async function onExport() {
   <div class="page-reports space-y-3">
     <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
       <div class="text-[26px] font-semibold text-slate-800">
-        {{ t('patrolSummaryReportList.title') }}
+        {{ pageTitle }}
       </div>
       <BaseButtonGroup :buttons="reportSwitchButtons" />
     </div>
@@ -310,7 +363,17 @@ async function onExport() {
         @clear="onClear"
       />
 
+      <div
+        v-if="holidayNoData"
+        class="flex min-h-[320px] flex-col items-center justify-center gap-3 text-slate-500"
+      >
+        <i class="pi pi-inbox !text-2xl" aria-hidden="true"></i>
+        <div class="text-center text-xl italic">
+          {{ t('holidayReportData.noDataFound') }}
+        </div>
+      </div>
       <PatrolSummaryTable
+        v-else
         :groupedRows="groupedRows"
         :loading="store.loading"
         @open-missed-details="openMissedDetails"
@@ -359,6 +422,7 @@ async function onExport() {
     />
 
     <PatrolSummaryChartCard
+      v-if="!holidayNoData"
       ref="chartCardRef"
       :labels="store.chartLabels"
       :datasets="store.chartDatasets"

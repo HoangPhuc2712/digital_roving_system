@@ -11,8 +11,8 @@ function normalizeHardText(input?: string | null) {
     .toUpperCase()
 }
 
-export function translateMenuCategoryName(rawValue: string, t: TranslateFn) {
-  switch (normalizeHardText(rawValue)) {
+function translateMenuCategoryKey(key: string, t: TranslateFn): string | null {
+  switch (key) {
     case 'ROLES':
       return t('dataTranslation.menuCategory.roles')
     case 'USERS':
@@ -28,11 +28,29 @@ export function translateMenuCategoryName(rawValue: string, t: TranslateFn) {
     case 'TUTORIAL':
       return t('dataTranslation.menuCategory.tutorial')
     case 'CHECKPOINTS':
-    case 'CHECK POINTS':
       return t('dataTranslation.menuCategory.checkpoints')
     default:
-      return String(rawValue ?? '')
+      return null
   }
+}
+
+export function translateMenuCategoryName(rawValue: string, t: TranslateFn) {
+  const key = normalizeHardText(rawValue)
+  if (!key) return String(rawValue ?? '')
+
+  // Backend menu names may be singular or plural ("Role" / "Roles"); also try the
+  // space-less form for multi-word names ("Check Points" → CHECKPOINTS).
+  const compact = key.replace(/\s+/g, '')
+  const candidates = [
+    ...new Set([key, compact, `${compact}S`, compact.endsWith('S') ? compact.slice(0, -1) : '']),
+  ]
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    const translated = translateMenuCategoryKey(candidate, t)
+    if (translated != null) return translated
+  }
+
+  return String(rawValue ?? '')
 }
 
 export function translateRoleName(rawValue: string, t: TranslateFn) {

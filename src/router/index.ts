@@ -49,6 +49,16 @@ async function clearPageFiltersByRouteName(routeName: string | symbol | null | u
       usePatrolSummaryReportsStore().clearFilters()
       break
     }
+    case 'holiday-summary-reports': {
+      const { useHolidayPatrolSummaryReportsStore } = await import('@/modules/reports/holidayPatrolSummaryReports.store')
+      useHolidayPatrolSummaryReportsStore().clearFilters()
+      break
+    }
+    case 'holiday-routes-chart-reports': {
+      const { useHolidayRoutesChartReportsStore } = await import('@/modules/reports/holidayRoutesChartReports.store')
+      useHolidayRoutesChartReportsStore().clearFilters()
+      break
+    }
     case 'routes-chart-reports': {
       const { useRoutesChartReportsStore } = await import('@/modules/reports/routesChartReports.store')
       useRoutesChartReportsStore().clearFilters()

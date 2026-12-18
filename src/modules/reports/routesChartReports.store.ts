@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
-import { fetchRouteRows } from '@/modules/routes/routes.api'
-import { fetchRoutesChartShiftNodes } from './reports.api'
+import { fetchRouteBaseListRows } from '@/modules/routes/routes.api'
+import { fetchRoutesChartShiftNodes, SECURITY_ROLE_ID } from './reports.api'
 import type { RoutesChartRouteCard } from './reports.types'
 
 function startOfToday() {
@@ -31,7 +31,7 @@ export const useRoutesChartReportsStore = defineStore('routesChartReports', {
         const to = this.filterDateTo ?? endOfToday()
 
         const [routeRows, shiftNodes] = await Promise.all([
-          fetchRouteRows().catch(() => []),
+          fetchRouteBaseListRows(SECURITY_ROLE_ID).catch(() => []),
           fetchRoutesChartShiftNodes(from, to).catch(() => []),
         ])
 
