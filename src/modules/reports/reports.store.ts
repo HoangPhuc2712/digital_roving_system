@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
-import { fetchAllPagedRows, toApiPage } from '@/utils/pagination'
+import { toApiPage } from '@/utils/pagination'
 import {
   fetchPatrolDetailCheckpointOptions,
   fetchReportGuardOptions,
   fetchPointReportRouteFilterOptions,
   fetchReportRows,
+  fetchReportRowsForExport,
 } from './reports.api'
 import type { ReportRow, ResultFilter } from './reports.types'
 
@@ -40,7 +41,7 @@ export const useReportsStore = defineStore('reports', {
     first: 0,
     rowsPerPage: 25,
 
-    areaFilterOptions: [] as { label: string; value: string }[],
+    areaFilterOptions: [] as { label: string; value: string; areaId?: number }[],
     routeFilterOptions: [] as {
       label: string
       value: string
@@ -187,13 +188,12 @@ export const useReportsStore = defineStore('reports', {
 
   actions: {
     async ensureRouteFilterOptionsLoaded() {
-      if (this.areaFilterOptions.length && this.routeFilterOptions.length) return
       if (this.routeFilterOptionsLoading) return
 
       this.routeFilterOptionsLoading = true
       try {
-        const routeFilters = await fetchPointReportRouteFilterOptions().catch(() => ({
-          areaOptions: [] as { label: string; value: string }[],
+        const routeFilters = await fetchPointReportRouteFilterOptions(this.filterAreaName).catch(() => ({
+          areaOptions: [] as { label: string; value: string; areaId?: number }[],
           routeOptions: [] as {
             label: string
             value: string
@@ -203,27 +203,30 @@ export const useReportsStore = defineStore('reports', {
           }[],
         }))
 
-        if (!this.areaFilterOptions.length) this.areaFilterOptions = routeFilters.areaOptions
-        if (!this.routeFilterOptions.length) this.routeFilterOptions = routeFilters.routeOptions
+        this.areaFilterOptions = routeFilters.areaOptions
+        this.routeFilterOptions = routeFilters.routeOptions
       } finally {
         this.routeFilterOptionsLoading = false
       }
     },
 
     async ensureCheckPointFilterOptionsLoaded() {
-      if (this.checkPointFilterOptions.length) return
       if (this.checkPointFilterOptionsLoading) return
 
       this.checkPointFilterOptionsLoading = true
       try {
-        this.checkPointFilterOptions = await fetchPatrolDetailCheckpointOptions().catch(() => [])
+        const selectedArea = this.areaFilterOptions.find(
+          (option) => option.value === this.filterAreaName,
+        )
+        this.checkPointFilterOptions = await fetchPatrolDetailCheckpointOptions({
+          areaId: selectedArea?.areaId ?? null,
+        }).catch(() => [])
       } finally {
         this.checkPointFilterOptionsLoading = false
       }
     },
 
     async ensureGuardFilterOptionsLoaded() {
-      if (this.guardFilterOptions.length) return
       if (this.guardFilterOptionsLoading) return
 
       this.guardFilterOptionsLoading = true
@@ -307,28 +310,18 @@ export const useReportsStore = defineStore('reports', {
       )
       const selectedGuard = this.guardOptions.find((option) => option.value === this.filterGuardId)
 
-      const rows = await fetchAllPagedRows((pageParams) =>
-        fetchReportRows({
-          ...pageParams,
-          reportAtFrom: from,
-          reportAtTo: to,
-          prStatus: this.filterIssueStatus,
-          prHasProblem,
-          areaName: this.filterAreaName,
-          routeId: selectedRoute?.routeId ?? null,
-          cpId: selectedCheckPoint?.cpId ?? null,
-          cpName: this.filterCheckPointName,
-          reportBy: selectedGuard?.userId ?? this.filterGuardId,
-        }),
-      )
-
-      const currentRows = this.rows
-      this.rows = rows
-      try {
-        return this.filteredRows.slice()
-      } finally {
-        this.rows = currentRows
-      }
+      // Export uses /pointreportview/getlist once, without page/pageSize, and keeps backend order.
+      return fetchReportRowsForExport({
+        reportAtFrom: from,
+        reportAtTo: to,
+        prStatus: this.filterIssueStatus,
+        prHasProblem,
+        areaName: this.filterAreaName,
+        routeId: selectedRoute?.routeId ?? null,
+        cpId: selectedCheckPoint?.cpId ?? null,
+        cpName: this.filterCheckPointName,
+        reportBy: selectedGuard?.userId ?? this.filterGuardId,
+      })
     },
 
     clearFilters() {

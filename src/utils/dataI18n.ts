@@ -21,6 +21,8 @@ export function translateMenuCategoryName(rawValue: string, t: TranslateFn) {
       return t('dataTranslation.menuCategory.areas')
     case 'ROUTES':
       return t('dataTranslation.menuCategory.routes')
+    case 'HOLIDAYS':
+      return t('dataTranslation.menuCategory.holidays')
     case 'REPORTS':
       return t('dataTranslation.menuCategory.reports')
     case 'TUTORIAL':

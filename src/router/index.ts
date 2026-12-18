@@ -64,6 +64,11 @@ async function clearPageFiltersByRouteName(routeName: string | symbol | null | u
       useRoutesStore().clearFilters()
       break
     }
+    case 'holidays': {
+      const { useHolidaysStore } = await import('@/modules/holidays/holidays.store')
+      useHolidaysStore().clearFilters()
+      break
+    }
     case 'users': {
       const { useUsersStore } = await import('@/modules/users/users.store')
       useUsersStore().clearFilters()

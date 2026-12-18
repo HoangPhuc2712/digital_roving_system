@@ -97,6 +97,7 @@ const MENU_MAP: Record<string, Omit<NavItem, 'key' | 'priority' | 'label'>> = {
   ROLES: { to: '/roles', icon: 'pi pi-key', prefix: '/roles' },
   AREAS: { to: '/areas', icon: 'pi pi-map-marker', prefix: '/areas' },
   ROUTES: { to: '/routes', icon: 'pi pi-map', prefix: '/routes' },
+  HOLIDAYS: { to: '/holidays', icon: 'pi pi-calendar', prefix: '/holidays' },
   TUTORIAL: { to: '/tutorial', icon: 'pi pi-info', prefix: '/tutorial' },
 }
 
@@ -165,7 +166,8 @@ const navItems = computed<NavItem[]>(() => {
     })
   }
 
-  return items.sort((a, b) => a.priority - b.priority)
+  // Render in the exact order returned by the backend; Dashboard stays pinned first.
+  return items
 })
 
 watch(

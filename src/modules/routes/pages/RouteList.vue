@@ -52,6 +52,12 @@ const translatedRoleOptions = computed(() =>
 )
 
 const routeFilterAreaOptions = computed(() => {
+  if ((store.areaOptions ?? []).length) {
+    return store.areaOptions
+      .slice()
+      .sort((a, b) => String(a.label).localeCompare(String(b.label)))
+  }
+
   const map = new Map<number, string>()
   for (const row of store.rows) {
     const id = Number(row.area_id ?? 0)
@@ -152,6 +158,13 @@ function formatSeconds(sec: number) {
   return h > 0 ? `${h}:${mm}:${rr}` : `${m}:${rr.padStart(2, '0')}`
 }
 
+// 15 phút -> 0:15:00, 200 phút -> 3:20:00 (Giờ:Phút:Giây)
+function formatMinutes(minute: number) {
+  const m = Math.max(0, Math.round(Number(minute) || 0))
+  const h = Math.floor(m / 60)
+  return `${h}:${String(m % 60).padStart(2, '0')}:00`
+}
+
 function statusLabel(s: number) {
   return s === 1
     ? t('routeList.routeStatusOptions.active')
@@ -184,6 +197,7 @@ function mapRowToFormModel(row: RouteRow): RouteFormModel {
     route_priority: row.route_priority,
     route_max_minute: row.route_max_minute,
     route_min_minute: row.route_min_minute,
+    is_holiday: Boolean(row.is_holiday),
     details: row.details.map((d) => ({ ...d })),
   }
 }
@@ -247,6 +261,7 @@ async function openNew() {
     route_priority: 1,
     route_min_minute: 0,
     route_max_minute: 0,
+    is_holiday: false,
     details: [],
   }
   formVisible.value = true
@@ -363,6 +378,7 @@ function confirmDeleteSelected() {
 }
 
 async function onFilterOpen(payload: { key: string }) {
+  if (payload.key === 'areaId') await store.ensureAreaOptionsLoaded()
   if (payload.key === 'roleId') await store.ensureRoleOptionsLoaded()
 }
 
@@ -573,7 +589,7 @@ async function handleSubmit(payload: RouteFormSubmitPayload) {
         sortField="route_min_minute"
       >
         <template #body="{ data }">
-          <div class="text-slate-800">{{ data.route_min_minute }}:00</div>
+          <div class="text-slate-800">{{ formatMinutes(data.route_min_minute) }}</div>
         </template>
       </Column>
 
@@ -583,7 +599,7 @@ async function handleSubmit(payload: RouteFormSubmitPayload) {
         sortField="route_max_minute"
       >
         <template #body="{ data }">
-          <div class="text-slate-800">{{ data.route_max_minute }}:00</div>
+          <div class="text-slate-800">{{ formatMinutes(data.route_max_minute) }}</div>
         </template>
       </Column>
 

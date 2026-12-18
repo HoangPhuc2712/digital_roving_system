@@ -6,6 +6,8 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
+import Checkbox from 'primevue/checkbox'
+import Tag from 'primevue/tag'
 
 import BaseButton from '@/components/common/buttons/BaseButton.vue'
 import BaseInput from '@/components/common/inputs/BaseInput.vue'
@@ -36,6 +38,7 @@ export type RouteFormModel = {
   route_priority: number
   route_min_minute: number
   route_max_minute: number
+  is_holiday: boolean
   details: RouteDetailModel[]
 }
 
@@ -128,6 +131,7 @@ const form = reactive<RouteFormState>({
   route_priority: 1,
   route_min_minute: 0,
   route_max_minute: 0,
+  is_holiday: false,
   details: [],
   selected_cp_ids: [],
 })
@@ -181,6 +185,13 @@ function getDisplayOrder(detail: RouteDetailModel) {
 
 function getQrValue(detail: RouteDetailModel) {
   return normalizeImageSource(String(detail.cp_qr ?? ''), { fallbackExt: 'png' })
+}
+
+// 15 phút -> 0:15:00, 200 phút -> 3:20:00 (Giờ:Phút:Giây)
+function formatMinutes(minute: number) {
+  const m = Math.max(0, Math.round(Number(minute) || 0))
+  const h = Math.floor(m / 60)
+  return `${h}:${String(m % 60).padStart(2, '0')}:00`
 }
 
 function applyDetailMetadata() {
@@ -246,6 +257,7 @@ watch(
     form.route_priority = Number(m.route_priority ?? 1)
     form.route_min_minute = Number(m.route_min_minute ?? 0)
     form.route_max_minute = Number(m.route_max_minute ?? 0)
+    form.is_holiday = Boolean(m.is_holiday)
     form.details = Array.isArray(m.details) ? m.details.map((d) => ({ ...d })) : []
     form.selected_cp_ids = []
 
@@ -282,6 +294,16 @@ watch(
   },
 )
 
+watch(
+  () => form.route_max_minute,
+  () => {
+    if (initializing.value) return
+    if (isView.value) return
+
+    applyAverageMinutes()
+  },
+)
+
 function reindexDetails() {
   const arr = Array.isArray(form.details) ? form.details : []
   arr.sort((a, b) => Number(a.rd_priority) - Number(b.rd_priority))
@@ -289,6 +311,18 @@ function reindexDetails() {
     const item = arr[i]
     if (!item) continue
     item.rd_priority = i + 1
+  }
+}
+
+// Spread the Route Max Minute evenly (rounded) across all checkpoints.
+function applyAverageMinutes() {
+  const total = Number(form.route_max_minute ?? 0)
+  const count = (form.details ?? []).length
+  if (!total || !count) return
+
+  const average = Math.round(total / count)
+  for (const detail of form.details) {
+    detail.rd_minute = average
   }
 }
 
@@ -332,6 +366,9 @@ function addSelectedScanPoint() {
       rd_priority: nextPriority,
     })
   }
+
+  // Recalculate the average minute over the full list (rounded).
+  applyAverageMinutes()
 
   addScanPointSubmitted.value = false
   form.selected_cp_ids = []
@@ -383,6 +420,7 @@ function submit() {
           route_priority: Number(form.route_priority ?? 1),
           route_min_minute: Number(form.route_min_minute ?? 0),
           route_max_minute: Number(form.route_max_minute ?? 0),
+          is_holiday: Boolean(form.is_holiday),
           details,
           actor_id,
         })
@@ -399,6 +437,7 @@ function submit() {
         route_priority: Number(form.route_priority ?? 1),
         route_min_minute: Number(form.route_min_minute ?? 0),
         route_max_minute: Number(form.route_max_minute ?? 0),
+        is_holiday: Boolean(form.is_holiday),
         details,
         actor_id,
       })
@@ -429,7 +468,15 @@ function submit() {
 
         <div>
           <label class="block text-sm text-slate-600 mb-1">{{ t('routeForm.routeName') }}</label>
-          <div v-if="isView" class="text-slate-800 font-semibold">{{ routeNameLabel }}</div>
+          <div v-if="isView" class="flex items-center gap-2 min-w-0">
+            <span class="text-slate-800 font-semibold truncate">{{ routeNameLabel }}</span>
+            <Tag
+              v-if="form.is_holiday"
+              :value="t('routeForm.isHoliday')"
+              severity="warn"
+              class="shrink-0"
+            />
+          </div>
           <BaseInput
             v-else
             v-model="form.route_name"
@@ -515,12 +562,12 @@ function submit() {
 
           <div>
             <label class="block text-sm text-slate-600 mb-1">{{ t('routeForm.minMinute') }}</label>
-            <div class="text-slate-800 font-semibold">{{ form.route_min_minute }}:00</div>
+            <div class="text-slate-800 font-semibold">{{ formatMinutes(form.route_min_minute) }}</div>
           </div>
 
           <div>
             <label class="block text-sm text-slate-600 mb-1">{{ t('routeForm.maxMinute') }}</label>
-            <div class="text-slate-800 font-semibold">{{ form.route_max_minute }}:00</div>
+            <div class="text-slate-800 font-semibold">{{ formatMinutes(form.route_max_minute) }}</div>
           </div>
         </template>
 
@@ -548,6 +595,13 @@ function submit() {
             />
           </div>
         </template>
+
+        <div v-if="!isView" class="flex items-center gap-2 md:col-span-2">
+          <Checkbox v-model="form.is_holiday" binary inputId="route-form-is-holiday" />
+          <label for="route-form-is-holiday" class="text-sm text-slate-600 cursor-pointer">
+            {{ t('routeForm.isHoliday') }}
+          </label>
+        </div>
       </div>
 
       <div class="border-t border-slate-200 pt-3 space-y-3">

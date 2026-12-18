@@ -30,6 +30,7 @@ export type RouteRow = {
   route_priority: number
   route_max_minute: number
   route_min_minute: number
+  is_holiday: boolean
 
   area_id: number
   area_code: string

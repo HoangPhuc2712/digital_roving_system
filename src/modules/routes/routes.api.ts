@@ -56,6 +56,7 @@ type ApiRouteView = {
   roleCode?: string
   roleName?: string
   routePriority: number
+  isHoliday?: boolean
   createdAt?: string
   updatedAt?: string
   routeDetails?: ApiRouteDetail[]
@@ -88,13 +89,6 @@ function apiStatusToUi(status?: number) {
   return status === 0 ? 1 : 0
 }
 
-function parseRoleIds(roleIdStr?: string) {
-  return String(roleIdStr ?? '')
-    .split(/[;,|\s]+/)
-    .map((x) => Number(x.trim()))
-    .filter((x) => Number.isFinite(x) && x > 0)
-}
-
 function resolveRoleLabel(
   roleId: number,
   roleCode: string,
@@ -116,32 +110,22 @@ function toMinutes(value?: number, fallbackSeconds?: number) {
   return 0
 }
 
-let checkpointViewListCache: ApiCheckPointView[] | null = null
-let checkpointViewListPromise: Promise<ApiCheckPointView[]> | null = null
+async function fetchCheckpointListByRouteScope(roleId: number): Promise<ApiCheckPointView[]> {
+  // Route checkpoint data is loaded lazily only when a route detail/edit flow needs it.
+  const body: Record<string, string> = {}
+  // if (Number(areaId) > 0) body.areaId = Number(areaId)
+  if (Number(roleId) > 0) body.roleIdStr = String(roleId)
 
-async function fetchCheckpointViewListCached(): Promise<ApiCheckPointView[]> {
-  if (checkpointViewListCache) return checkpointViewListCache
-  if (checkpointViewListPromise) return checkpointViewListPromise
+  const res = await http.post(endpoints.checkPoint.getList, body)
+  const env = ensureSuccess<
+    ApiCheckPointView[] | ApiCheckPointView | { items?: ApiCheckPointView[] }
+  >(res.data)
 
-  checkpointViewListPromise = http
-    .post(endpoints.checkPointView.getList, {})
-    .then((res) => {
-      const env = ensureSuccess<
-        ApiCheckPointView[] | ApiCheckPointView | { items?: ApiCheckPointView[] }
-      >(res.data)
-      const list = normalizePagedData<ApiCheckPointView>(env.data).items
-      checkpointViewListCache = list
-      return list
-    })
-    .finally(() => {
-      checkpointViewListPromise = null
-    })
-
-  return checkpointViewListPromise
+  return normalizePagedData<ApiCheckPointView>(env.data).items
 }
 
-async function fetchCheckpointMetaMap() {
-  const list = await fetchCheckpointViewListCached()
+async function fetchCheckpointMetaMap(roleId: number) {
+  const list = await fetchCheckpointListByRouteScope(roleId)
 
   const map = new Map<number, { cp_priority?: number; cp_qr: string }>()
   for (const cp of list) {
@@ -200,6 +184,7 @@ function mapRouteView(
     route_priority: Number(v.routePriority ?? 0),
     route_min_minute: Number(v.routeMinMinute ?? 0),
     route_max_minute: Number(v.routeMaxMinute ?? 0),
+    is_holiday: Boolean(v.isHoliday ?? false),
 
     area_id: Number(v.areaId ?? 0),
     area_code: String(v.areaCode ?? ''),
@@ -228,7 +213,7 @@ export function sumSeconds(details: RouteDetailModel[]) {
 }
 
 export async function fetchAreaOptions(): Promise<AreaOption[]> {
-  const res = await http.post(endpoints.areaView.getList, {})
+  const res = await http.post(endpoints.area.getList, {})
   const env = ensureSuccess<ApiAreaView[] | ApiAreaView | { items?: ApiAreaView[] }>(res.data)
   const list = normalizePagedData<ApiAreaView>(env.data).items
 
@@ -242,9 +227,9 @@ export async function fetchAreaOptions(): Promise<AreaOption[]> {
 }
 
 export async function fetchRoleOptions(): Promise<RoleOption[]> {
-  const res = await http.post(endpoints.role.getBaseList, {})
-  const env = ensureSuccess<ApiRoleBase[]>(res.data)
-  const list = env.data ?? []
+  const res = await http.post(endpoints.role.getList, {})
+  const env = ensureSuccess<ApiRoleBase[] | ApiRoleBase | { items?: ApiRoleBase[] }>(res.data)
+  const list = normalizePagedData<ApiRoleBase>(env.data).items
 
   return list
     .map((r) => ({
@@ -259,24 +244,24 @@ export async function fetchScanPointsByArea(
   areaId: number,
   roleId?: number | null,
 ): Promise<ScanPointOption[]> {
-  if (!roleId) return []
+  if (!areaId || !roleId) return []
 
-  const list = await fetchCheckpointViewListCached()
+  const list = await fetchCheckpointListByRouteScope(Number(roleId))
 
   return list
-    .filter((cp) => {
-      const ids = parseRoleIds(cp.roleIdStr)
-      return ids.includes(Number(roleId))
+    .map((cp) => {
+      const cpPriority = Number(cp.cpPriority ?? 0) || undefined
+
+      return {
+        value: Number(cp.cpId ?? 0),
+        cpCode: String(cp.cpCode ?? ''),
+        cpName: String(cp.cpName ?? ''),
+        cpQr: String(cp.cpQr ?? ''),
+        cpPriority,
+        areaId: Number(cp.areaId ?? 0),
+        label: `${cp.cpCode ?? cp.cpId} - ${cp.cpName ?? ''}${cpPriority ? ` (${cpPriority})` : ''}`,
+      }
     })
-    .map((cp) => ({
-      value: Number(cp.cpId ?? 0),
-      cpCode: String(cp.cpCode ?? ''),
-      cpName: String(cp.cpName ?? ''),
-      cpQr: String(cp.cpQr ?? ''),
-      cpPriority: Number(cp.cpPriority ?? 0) || undefined,
-      areaId: Number(cp.areaId ?? 0),
-      label: `${cp.cpCode ?? cp.cpId} - ${cp.cpName ?? ''}`,
-    }))
     .filter((x) => x.value > 0)
     .sort((a, b) => a.cpCode.localeCompare(b.cpCode))
 }
@@ -322,19 +307,14 @@ export async function fetchRouteRowsPaged(
     body.routeStatus = Number(params.routeStatus)
   }
 
-  const [checkpointMetaMap, res] = await Promise.all([
-    fetchCheckpointMetaMap().catch(
-      () => new Map<number, { cp_priority?: number; cp_qr: string }>(),
-    ),
-    http.post(endpoints.routeView.getList, body),
-  ])
-
+  // RouteList must not preload all checkpoints. Load only route rows here.
+  const res = await http.post(endpoints.routeView.getList, body)
   const payload = ensureSuccess<any>(res.data).data
   const paged = normalizePagedData<ApiRouteView>(payload)
 
   return {
     ...paged,
-    items: sortRouteRows(paged.items.map((v) => mapRouteView(v, roleOptions, checkpointMetaMap))),
+    items: sortRouteRows(paged.items.map((v) => mapRouteView(v, roleOptions))),
   }
 }
 
@@ -344,14 +324,14 @@ export async function fetchRouteRows(roleOptions: RoleOption[] = []): Promise<Ro
 }
 
 export async function fetchRouteById(routeId: number, roleOptions: RoleOption[] = []) {
-  const [checkpointMetaMap, res] = await Promise.all([
-    fetchCheckpointMetaMap().catch(
-      () => new Map<number, { cp_priority?: number; cp_qr: string }>(),
-    ),
-    http.get(endpoints.routeView.getOne(routeId)),
-  ])
-
+  const res = await http.get(endpoints.routeView.getOne(routeId))
   const data = ensureSuccess<ApiRouteView>(res.data).data
+
+  // Detail needs checkpoint QR metadata, so fetch only checkpoints matching this route's Area + Role.
+  const checkpointMetaMap = await fetchCheckpointMetaMap(Number(data.roleId ?? 0)).catch(
+    () => new Map<number, { cp_priority?: number; cp_qr: string }>(),
+  )
+
   const row = mapRouteView(data, roleOptions, checkpointMetaMap)
 
   return {
@@ -364,6 +344,7 @@ export async function fetchRouteById(routeId: number, roleOptions: RoleOption[] 
     route_priority: row.route_priority,
     route_min_minute: row.route_min_minute,
     route_max_minute: row.route_max_minute,
+    is_holiday: row.is_holiday,
     details: row.details.map((d) => ({ ...d })),
   }
 }
@@ -375,6 +356,7 @@ export async function createRouteMock(payload: {
   route_priority: number
   route_min_minute: number
   route_max_minute: number
+  is_holiday: boolean
   details: RouteDetailModel[]
   actor_id: string
 }) {
@@ -391,6 +373,7 @@ export async function createRouteMock(payload: {
     routeMaxMinute: Number(payload.route_max_minute ?? 0),
     areaId: payload.area_id,
     roleId: Number(payload.role_id ?? 0),
+    isHoliday: Boolean(payload.is_holiday),
     routePriority: Number(payload.route_priority ?? 0),
     createdBy: payload.actor_id,
     updatedBy: payload.actor_id,
@@ -417,6 +400,7 @@ export async function updateRouteMock(payload: {
   route_priority: number
   route_min_minute: number
   route_max_minute: number
+  is_holiday: boolean
   details: RouteDetailModel[]
   actor_id: string
 }) {
@@ -433,6 +417,7 @@ export async function updateRouteMock(payload: {
     routeMaxMinute: Number(payload.route_max_minute ?? 0),
     areaId: payload.area_id,
     roleId: Number(payload.role_id ?? 0),
+    isHoliday: Boolean(payload.is_holiday),
     routePriority: Number(payload.route_priority ?? 0),
     updatedBy: payload.actor_id,
     routeDetails: details,
